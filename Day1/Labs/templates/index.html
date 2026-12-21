@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gemini Chatbot</title>
+  <title>Chatbot</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -120,10 +120,10 @@
 <body>
 
 <div class="chat-wrapper">
-  <div class="chat-header">💬 Gemini Chatbot</div>
+  <div class="chat-header">💬 Chatbot</div>
 
   <div class="chat-messages" id="chat-messages">
-    <div class="message bot">Hi! I'm powered by Gemini. Ask me anything.</div>
+    <div class="message bot">Hi! Ask me anything.</div>
   </div>
 
   <div class="chat-input-bar">
@@ -177,7 +177,8 @@
     inputEl.style.height = 'auto';
 
     // Show a placeholder while we wait for the API.
-    const thinking = appendMessage('Thinking…', 'bot thinking');
+    const thinking = appendMessage('Thinking…', 'bot');
+    thinking.classList.add('thinking');
     sendBtn.disabled = true;
 
     try {

@@ -7,12 +7,13 @@
 # -------------------------------------------------
 
 import os
-import google.generativeai as genai  # pip install google-generativeai
+from google import genai  # pip install google-genai
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-genai.configure(api_key=GEMINI_API_KEY)
 
-MODEL_NAME = "gemini-2.0-flash"
+client = genai.Client(api_key=GEMINI_API_KEY)
+
+MODEL_NAME = "gemini-3.8-flash"
 
 
 def get_chat_response(history: list, user_message: str) -> tuple[str, list]:
