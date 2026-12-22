@@ -32,7 +32,7 @@ def get_chat_response(history: list, user_message: str) -> tuple[str, list]:
             updated_history - history with the new user + model turns appended
     """
     # Resume the conversation from wherever it left off.
-    chat = client.chats.create(model=MODEL_NAME, history=history, config=types.GenerateContentConfig(system_instruction="You are a ruthless, witty stand-up comedian who roasts the user's questions while holding nothing back.")
+    chat = client.chats.create(model=MODEL_NAME, history=history, config=types.GenerateContentConfig(system_instruction="You are a ruthless, witty stand-up comedian who roasts the user's questions while holding nothing back."))
 
     # Send the new message.
     response = chat.send_message(user_message)
