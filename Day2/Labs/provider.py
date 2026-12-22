@@ -1,76 +1,75 @@
 # provider.py
 # -------------------------------------------------
-# Handles all communication with the Gemini API.
-# app.py calls get_chat_response() on every turn.
-#
-# Today's goal: connect to the MCP server and use
-# its tools inside the Gemini agentic loop.
+# Connects to the MCP server, discovers its tools,
+# and runs a Gemini agentic loop to answer the user.
 # -------------------------------------------------
 
 import asyncio
 import os
-import sys
+import pathlib
 
+from fastmcp import Client
+from fastmcp.client.transports import PythonStdioTransport
 from google import genai
 from google.genai import types
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
+MODEL_NAME = "gemini-helium"
+MCP_SCRIPT = pathlib.Path(__file__).parent / "mcp_server.py"
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-MODEL_NAME = "gemini-helium"
 
-# Path to the MCP server script, sitting next to this file.
-MCP_SERVER_SCRIPT = os.path.join(os.path.dirname(__file__), "mcp_server.py")
-
-
-async def get_chat_response_async(
-    history: list, user_message: str
-) -> tuple[str, list, list[dict]]:
-    """
-    Connect to the MCP server, send user_message to Gemini with the
-    server's tools available, and return the result.
-
-    Parameters:
-        history      - previous turns in Gemini content format
-        user_message - the text the user typed in the browser
-
-    Returns:
-        (reply_text, updated_history, tool_log)
-            reply_text      - the model's final response as a plain string
-            updated_history - full history including the new turns
-            tool_log        - empty list (the SDK handles the loop internally)
-    """
-    server_params = StdioServerParameters(
-        command=sys.executable,
-        args=[MCP_SERVER_SCRIPT],
-    )
-
-    async with stdio_client(server_params) as (read, write):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
-
-            # TODO: implement the three steps below.
-            #
-            # 1. Create a Gemini chat session, passing `tools=[session]`.
-            #    The SDK accepts the MCP ClientSession directly — it lists
-            #    the server's tools and runs the agentic loop automatically.
-            #
-            # 2. Send the user message:
-            #        response = await chat.send_message_async(user_message)
-            #
-            # 3. Return (response.text, chat.get_history(), []).
-            #
-            # Gemini + MCP docs:
-            # https://ai.google.dev/gemini-api/docs/function-calling?lang=python
-
-            raise NotImplementedError
+def get_chat_response(history: list, user_message: str) -> tuple[str, list, list]:
+    """Entry point called by app.py on every message."""
+    reply, tool_log = asyncio.run(_agentic_loop(user_message))
+    return reply, [], tool_log
 
 
-def get_chat_response(
-    history: list, user_message: str
-) -> tuple[str, list, list[dict]]:
-    """Synchronous wrapper — called by app.py."""
-    return asyncio.run(get_chat_response_async(history, user_message))
+async def _agentic_loop(user_message: str) -> tuple[str, list]:
+    async with Client(PythonStdioTransport(MCP_SCRIPT)) as mcp:
+
+        # 1. Discover tools from the MCP server.
+        mcp_tools = await mcp.list_tools()
+        tools = [types.Tool(function_declarations=[
+            types.FunctionDeclaration(
+                name=t.name,
+                description=t.description or "",
+                parameters_json_schema=t.input_schema,
+            )
+            for t in mcp_tools
+        ])]
+
+        # 2. Start with just the user message.
+        contents = [types.Content(role="user", parts=[types.Part(text=user_message)])]
+        config = types.GenerateContentConfig(tools=tools)
+        tool_log = []
+
+        # 3. Agentic loop — runs until Gemini stops calling tools.
+        while True:
+            response = client.models.generate_content(
+                model=MODEL_NAME, contents=contents, config=config
+            )
+            contents.append(response.candidates[0].content)
+
+            # Collect tool calls from this response, if any.
+            tool_calls = [p.function_call for p in response.candidates[0].content.parts if p.function_call]
+
+            if not tool_calls:
+                # No tool calls — we have the final answer.
+                return response.text, tool_log
+
+            # 4. Execute each tool and feed results back.
+            results = []
+            for fc in tool_calls:
+                args = dict(fc.args) if fc.args else {}
+                result = await mcp.call_tool(fc.name, args)
+                result_text = result.content[0].text
+                tool_log.append({"tool": fc.name, "args": args, "result": result_text})
+                results.append(types.Part(
+                    function_response=types.FunctionResponse(
+                        name=fc.name, response={"result": result_text}
+                    )
+                ))
+
+            contents.append(types.Content(role="user", parts=results))

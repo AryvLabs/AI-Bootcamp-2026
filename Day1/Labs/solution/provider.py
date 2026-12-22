@@ -13,7 +13,7 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 
 client = genai.Client(api_key=GEMINI_API_KEY)
 
-MODEL_NAME = "gemini-3.8-flash"
+MODEL_NAME = "gemini-helium"
 
 
 def get_chat_response(history: list, user_message: str) -> tuple[str, list]:
