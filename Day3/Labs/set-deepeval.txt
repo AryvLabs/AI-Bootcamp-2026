@@ -1,0 +1,3 @@
+deepeval set-gemini --model=gemini-helium --save=dotenv
+
+deepeval test run llm-test.py
