@@ -8,6 +8,7 @@
 
 import os
 from google import genai  # pip install google-genai
+from google.genai import types
 
 GEMINI_API_KEY = os.environ.get("GOOGLE_API_KEY")
 
