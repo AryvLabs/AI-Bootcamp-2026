@@ -103,3 +103,46 @@ and result before the final reply.
 |---|---|---|
 | `get_weather` | `city: str` | Returns a weather summary for the city. Supported: London, New York, Tokyo, Sydney, Paris. |
 | `get_time` | `timezone: str` | Returns the current local time for an IANA timezone, e.g. `Europe/London`. |
+
+---
+
+## Observability — OpenTelemetry → Langfuse
+
+Every request is traced via OpenTelemetry and exported to [Langfuse](https://langfuse.com) over OTLP/HTTP (US region).
+
+### Span structure
+
+```
+chat  (root)
+├── llm.generate  (one per agentic loop turn)
+└── tool.call     (one per MCP tool invocation)
+```
+
+| Span | Key attributes |
+|---|---|
+| `chat` | `user.message`, `gen_ai.response.text`, `tool.calls_count` |
+| `llm.generate` | `gen_ai.request.model`, `gen_ai.request.turn`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens` |
+| `tool.call` | `tool.name`, `tool.arguments`, `tool.result` |
+
+### Setup
+
+**1. Get your Langfuse credentials**
+In your Langfuse project → **Settings → API Keys**, copy the **Secret Key** and **Project ID**.
+
+**2. Set environment variables**
+
+```bash
+export GEMINI_API_KEY="your-gemini-key"
+export LANGFUSE_SECRET_KEY="sk-lf-..."
+export LANGFUSE_PROJECT_ID="your-project-id"
+```
+
+See `.env.example` for all available options including overriding the OTLP endpoint region.
+
+**3. Run the app as normal**
+
+```bash
+python app.py
+```
+
+Traces appear in your Langfuse dashboard under **Tracing** after the first message is sent.
